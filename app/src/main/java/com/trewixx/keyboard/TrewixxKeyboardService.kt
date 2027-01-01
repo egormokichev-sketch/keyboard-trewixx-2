@@ -16,27 +16,10 @@ import android.view.inputmethod.EditorInfo
 class TrewixxKeyboardService : InputMethodService(), KeyboardView.OnKeyboardActionListener {
     private lateinit var keyboardView: KeyboardView
     private var russian = true
-    private var shifted = false
     private var symbols = false
 
-    private val ruRows = arrayOf(
-        "йцукенгшщзхъ",
-        "фывапролджэ",
-        "ячсмитьбю"
-    )
-    private val enRows = arrayOf(
-        "qwertyuiop",
-        "asdfghjkl",
-        "zxcvbnm"
-    )
-    private val symbolRows = arrayOf(
-        "1234567890",
-        "@#\$%^&*()-",
-        "!?,.;:/\\"
-    )
-
     override fun onCreateInputView(): View {
-        keyboardView = KeyboardView(this)
+        keyboardView = KeyboardView(this, null)
         keyboardView.isPreviewEnabled = true
         keyboardView.setBackgroundColor(Color.parseColor("#111827"))
         keyboardView.setOnKeyboardActionListener(this)
@@ -50,33 +33,13 @@ class TrewixxKeyboardService : InputMethodService(), KeyboardView.OnKeyboardActi
     }
 
     private fun renderKeyboard() {
-        val xml = buildKeyboardXml()
-        val temp = java.io.File(cacheDir, "keyboard.xml")
-        temp.writeText(xml)
-        val keyboard = Keyboard(this, temp.absolutePath)
-        keyboardView.keyboard = keyboard
-    }
-
-    private fun buildKeyboardXml(): String {
-        val rows = if (symbols) symbolRows else if (russian) ruRows else enRows
-        val keys = StringBuilder()
-        keys.append("""<Keyboard xmlns:android="http://schemas.android.com/apk/res/android" android:keyWidth="10%p" android:keyHeight="52dp" android:horizontalGap="1dp" android:verticalGap="3dp"><Row android:rowEdgeFlags="top">""")
-        rows.forEachIndexed { rowIndex, row ->
-            if (rowIndex > 0) keys.append("</Row><Row>")
-            row.forEach { c ->
-                val key = if (shifted && !symbols && c.isLetter()) c.uppercaseChar() else c
-                keys.append("<Key android:codes=\"${key.code}\" android:keyLabel=\"$key\"/>")
-            }
+        val layout = when {
+            symbols -> R.xml.keyboard_symbols
+            russian -> R.xml.keyboard_ru
+            else -> R.xml.keyboard_en
         }
-        keys.append("</Row><Row>")
-        keys.append("<Key android:codes=\"-1\" android:keyWidth=\"15%p\" android:keyLabel=\"⇧\" android:isModifier=\"true\"/>")
-        val bottomLetters = if (symbols) "123" else "RUS"
-        keys.append("<Key android:codes=\"-2\" android:keyWidth=\"15%p\" android:keyLabel=\"$bottomLetters\"/>")
-        keys.append("<Key android:codes=\"32\" android:keyWidth=\"40%p\" android:keyLabel=\"Пробел\"/>")
-        keys.append("<Key android:codes=\"-5\" android:keyWidth=\"15%p\" android:keyLabel=\"⌫\" android:isRepeatable=\"true\"/>")
-        keys.append("<Key android:codes=\"10\" android:keyWidth=\"15%p\" android:keyLabel=\"↵\"/>")
-        keys.append("</Row></Keyboard>")
-        return keys.toString()
+        val keyboard = Keyboard(this, layout)
+        keyboardView.keyboard = keyboard
     }
 
     override fun onPress(primaryCode: Int) {
@@ -94,7 +57,7 @@ class TrewixxKeyboardService : InputMethodService(), KeyboardView.OnKeyboardActi
                 if (symbols) {
                     symbols = false
                 } else {
-                    shifted = !shifted
+                    russian = !russian
                 }
                 renderKeyboard()
             }
@@ -102,9 +65,8 @@ class TrewixxKeyboardService : InputMethodService(), KeyboardView.OnKeyboardActi
                 if (symbols) {
                     symbols = false
                 } else {
-                    russian = !russian
+                    symbols = true
                 }
-                shifted = false
                 renderKeyboard()
             }
             10 -> inputConnection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
@@ -112,10 +74,6 @@ class TrewixxKeyboardService : InputMethodService(), KeyboardView.OnKeyboardActi
             else -> {
                 val text = primaryCode.toChar().toString()
                 inputConnection.commitText(text, 1)
-                if (shifted) {
-                    shifted = false
-                    renderKeyboard()
-                }
             }
         }
     }
